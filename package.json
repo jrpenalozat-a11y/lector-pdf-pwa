@@ -1,0 +1,31 @@
+{
+  "name": "lector-pdf-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PWA minimalista para leer PDFs en voz alta (Text-to-Speech), instalable y offline.",
+  "scripts": {
+    "predev": "node scripts/copy-pdf-worker.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/copy-pdf-worker.mjs",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "icons": "node scripts/gen-icons.mjs",
+    "worker": "node scripts/copy-pdf-worker.mjs"
+  },
+  "dependencies": {
+    "next": "14.2.5",
+    "pdfjs-dist": "^4.5.136",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "20.14.15",
+    "@types/react": "18.3.3",
+    "@types/react-dom": "18.3.0",
+    "autoprefixer": "10.4.20",
+    "postcss": "8.4.41",
+    "tailwindcss": "3.4.9",
+    "typescript": "5.5.4"
+  }
+}

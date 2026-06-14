@@ -134,6 +134,8 @@ export default function PdfReader() {
   const [dragOver, setDragOver] = useState(false);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [showPdf, setShowPdf] = useState(true);
+  const [translate, setTranslate] = useState(false);
+  const [translating, setTranslating] = useState(false);
 
   // refs de la lectura (evitan closures obsoletas en el bucle de voz)
   const chunksRef = useRef<Chunk[]>([]);
@@ -149,6 +151,8 @@ export default function PdfReader() {
   const speakRef = useRef<() => void>(() => {});
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const docRef = useRef<PDFDocumentProxy | null>(null);
+  const pagesRef = useRef<string[]>([]); // texto original por página
+  const translatedRef = useRef<string[] | null>(null); // caché de la traducción
 
   // visor del PDF (render de páginas)
   const pdfDocRef = useRef<any>(null);
@@ -523,6 +527,9 @@ export default function PdfReader() {
         }
         chunksRef.current = chunks;
         idxRef.current = 0;
+        pagesRef.current = pages; // original, para traducir bajo demanda
+        translatedRef.current = null;
+        setTranslate(false);
         docRef.current = doc;
         setDoc(doc);
         setTotalPages(doc.numPages);
@@ -546,6 +553,66 @@ export default function PdfReader() {
     },
     [handleFile]
   );
+
+  /* ---------- traducción al español (auto-detección de idioma) ---------- */
+  const toggleTranslate = useCallback(async () => {
+    if (!pagesRef.current.length) return;
+
+    // volver al texto original
+    if (translate) {
+      stop();
+      chunksRef.current = buildChunks(pagesRef.current);
+      idxRef.current = 0;
+      setCurrentPage(1);
+      setProgress(0);
+      setTranslate(false);
+      return;
+    }
+
+    // activar traducción
+    if (!translatedRef.current && typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("La traducción necesita conexión a internet.");
+      return;
+    }
+    stop();
+    setError("");
+
+    if (!translatedRef.current) {
+      setTranslating(true);
+      setProgress(0);
+      try {
+        const pages = pagesRef.current;
+        const out: string[] = [];
+        const BATCH = 3; // lotes pequeños → cada petición serverless es corta
+        for (let i = 0; i < pages.length; i += BATCH) {
+          const slice = pages.slice(i, i + BATCH);
+          const res = await fetch("/api/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ texts: slice, target: "es" }),
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = (await res.json()) as { translations: string[] };
+          out.push(...data.translations);
+          setProgress(Math.round((out.length / pages.length) * 100));
+        }
+        translatedRef.current = out;
+      } catch (e) {
+        console.error(e);
+        setError("No se pudo traducir (servicio no disponible o sin conexión).");
+        setTranslating(false);
+        setProgress(0);
+        return;
+      }
+      setTranslating(false);
+    }
+
+    chunksRef.current = buildChunks(translatedRef.current);
+    idxRef.current = 0;
+    setCurrentPage(1);
+    setProgress(0);
+    setTranslate(true);
+  }, [translate, stop]);
 
   /* ============================================================
      UI
@@ -632,7 +699,24 @@ export default function PdfReader() {
             </p>
           </div>
 
-          <div className="mt-5 flex items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={toggleTranslate}
+            disabled={translating}
+            className={`mt-5 w-full rounded-2xl px-4 py-3 text-sm font-semibold transition-colors disabled:opacity-70 ${
+              translate
+                ? "bg-accent text-white"
+                : "border border-neutral-700 bg-neutral-900 hover:border-neutral-500"
+            }`}
+          >
+            {translating
+              ? `🌐 Traduciendo… ${progress}%`
+              : translate
+              ? "🌐 Español (traducido) · toca para volver al original"
+              : "🌐 Traducir → Español"}
+          </button>
+
+          <div className="mt-3 flex items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => setShowPdf((v) => !v)}

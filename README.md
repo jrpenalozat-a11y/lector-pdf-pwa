@@ -10,6 +10,7 @@ Next.js (App Router) + Tailwind CSS. Extracción de texto 100% en el cliente con
 - ⏯️ Controles flotantes: reproducir, pausa, detener, **página anterior/siguiente**.
 - 🏃 Selector de **velocidad** (0.5× · 1× · 1.5× · 2×).
 - 📊 Progreso de lectura (página actual / total) y barra de avance.
+- 🌐 **Traducir → Español**: detecta el idioma (inglés, alemán, chino, etc.) y lee el PDF en español.
 - 🎧 **Media Session API**: controles en la pantalla de bloqueo y audífonos Bluetooth.
 - 📱 PWA instalable (`manifest`) + **Service Worker** (offline).
 
@@ -61,6 +62,24 @@ pantalla encendida por el Wake Lock). En **iOS/Safari**, el sistema casi siempre
 puede cortarse. La única forma de garantizar audio con pantalla 100% bloqueada (como
 Spotify) es generar **audio real** con un servicio TTS en la nube y reproducirlo con un
 elemento `<audio>` — eso requiere backend/coste y conexión.
+
+## 🌐 Traducción (opcional)
+
+El botón **“Traducir → Español”** traduce el texto del PDF y lo lee en español
+(con la misma voz LatAm, pausas y velocidades). Detecta el idioma de origen
+automáticamente (inglés, alemán, chino, francés…). Se traduce por **lotes de
+páginas** vía la API route `app/api/translate` (función serverless en Vercel).
+
+- **Por defecto** usa un servicio gratuito sin clave (necesita conexión; al ser
+  no-oficial puede limitar peticiones en documentos muy grandes).
+- **Para calidad/volumen profesional**, configura una clave de **DeepL**: añade
+  la variable de entorno `DEEPL_API_KEY` (en Vercel → Project → Settings →
+  Environment Variables). Si está presente, la app la usa automáticamente.
+  - Clave gratuita de DeepL (plan Free) termina en `:fx` y la app apunta sola a
+    `api-free.deepl.com`.
+
+> La traducción requiere internet; la lectura del PDF **en su idioma original**
+> sigue funcionando offline.
 
 ## Notas técnicas
 
